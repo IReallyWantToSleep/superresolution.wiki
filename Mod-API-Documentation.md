@@ -36,6 +36,12 @@ You are required to implement the following methods:
 - `destroy()`: Release resources. Called when the game shuts down or the algorithm is unloaded.
 - `getOutputFrameBuffer()`: Returns the output framebuffer.
 
+> [!NOTE]
+> `AlgorithmDescription.createNewInstance()` automatically calls `init()`; ensure that a no-argument constructor is available.
+
+> [!NOTE]
+> `AlgorithmRegistry.isAlgorithmSupported(...)` has caching semantics; consider cache invalidation if runtime capabilities change.
+
 Optional overrides:
 
 - `getJitterOffset(...)`: Returns the jitter offset (default `0, 0`; unit: pixels; range `[-1.0, 1.0]`).
@@ -122,6 +128,8 @@ The following events can be subscribed to via `SuperResolutionAPI.EVENT_BUS`:
 - `LevelRenderEndEvent`: Fired when world rendering ends.
 - `ConfigChangedEvent`: Fired when the configuration changes (avoid relying on this where possible).
 
+> [!NOTE]
+> The exact trigger points of `LevelRenderStart` / `LevelRenderEnd` may be affected by capture mode.
 ---
 
 ## 6. Requirement System (`api.utils.Requirement`)
@@ -149,6 +157,9 @@ Validation entry points:
 - `check()` returns a `Requirement.Result`.
 - `result.support()` directly indicates whether all conditions are met.
 - `getMissingGlExtensions() / getMissingVkExtensions()` can be used to report missing capabilities.
+
+> [!NOTE]
+> `AlgorithmRegistry.isAlgorithmSupported(...)` has caching semantics; consider cache invalidation if runtime capabilities change.
 
 ---
 
@@ -190,9 +201,3 @@ Error codes `ErrorCode`:
 - `ResourcesErrorListener` — Download error callback
 
 ---
-
-## 8. Notes
-
-- `AlgorithmDescription.createNewInstance()` automatically calls `init()`; ensure that a no-argument constructor is available.
-- `AlgorithmRegistry.isAlgorithmSupported(...)` has caching semantics; consider cache invalidation if runtime capabilities change.
-- The exact trigger points of `LevelRenderStart` / `LevelRenderEnd` may be affected by capture mode.
