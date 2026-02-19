@@ -256,8 +256,8 @@ SR automatically injects the following macros and uniforms into shaders:
 > The specific algorithm identifier macros available depend on which SR extension mods are installed. Common algorithms include: <br>
 >  `SR_ALGO_FSR2` - AMD FidelityFX Super Resolution 2 <br>
 > `SR_ALGO_FSR1` - AMD FidelityFX Super Resolution 1 <br>
-> `SR_ALGO_SGSR1` - Scalable GPU Super Resolution 1 <br>
-> `SR_ALGO_SGSR2` - Scalable GPU Super Resolution 2 <br>
+> `SR_ALGO_SGSR1` - Snapdragon™ Game Super Resolution 1 <br>
+> `SR_ALGO_SGSR2` - Snapdragon™ Game Super Resolution 2 <br>
 > `SR_ALGO_DLSS` - NVIDIA Deep Learning Super Sampling (experimental) <br>
 > `SR_ALGO_XESS` - Intel Xe Super Sampling (experimental) <br>
 > `SR_ALGO_FSR` - AMD FidelityFX Super Resolution (experimental; actual algorithm depends on user settings, may be FSR2 or FSR3) <br>
