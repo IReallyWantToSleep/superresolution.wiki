@@ -1,12 +1,12 @@
 1. Create `superresolution.json` in the same directory as `shader.properties`
 
-2. Declare the upscaling trigger location and input/output resources for each dimension in this file. See below for details.
+2. Declare the upscaling trigger point and input/output resources for each dimension in this file. See below for details.
 
 > [!NOTE]
-> SR does not plan to support OptiFine. If your shader pack targets OptiFine, the SR config file will have no unintended side effects.
+> SR does not plan to support OptiFine. If your shader pack targets OptiFine, the SR configuration file will have no unintended side effects.
 
 > [!NOTE]
-> When SR detects a valid compatibility config file in the shader pack, it will **not** resize the game's framebuffers. The shader pack is then responsible for handling resolution scaling manually.
+> When SR detects a valid compatibility configuration file in the shader pack, it will **not** resize the game's framebuffers. The shader pack is then responsible for handling resolution scaling manually.
 
 > [!IMPORTANT]
 > The SR config parser has limited error tolerance. Some fields have defaults (for example, missing `region` falls back to `[0, 0, -1, -1]`, and unsupported `internal_format` falls back to `r11g11b10f`). However, malformed JSON, missing `schema_version`, or other runtime-invalid structures can still fail loading and fall back to standard rendering mode. Check the game log for error details.
@@ -30,7 +30,7 @@
                 "internal_format": "r11g11b10f",
                 "trigger": {
                     "type": "AFTER",
-                    "pass": "<shader name>"
+                    "pass": "<composite pass name>"
                 },
                 "inputs": {
                     "<texture name>": {
@@ -82,7 +82,7 @@
 
 | Key               | Description                                     | Example |
 |-------------------|-------------------------------------------------|---------|
-| `schema_version`  | Schema version of the config file. Current version is `1`. | `1` |
+| `schema_version`  | Schema version of the configuration file. Current version is `1`. | `1` |
 
 ### Dimension Profile (profiles)
 
@@ -98,7 +98,7 @@ Each profile entry contains the following fields:
 
 | Key               | Description                                                                                                                                                                      | Example       |
 |-------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------|
-| `enabled`         | Whether to enable super resolution for this dimension                                                                                                                            | `true`        |
+| `enabled`         | Whether to enable super-resolution upscaling for this dimension                                                                                                                  | `true`        |
 | `internal_format` | Specifies the internal texture format used by the upscaler. Affects intermediate and temporary I/O textures. Default: `r11g11b10f`. Supported values: `rgb8`, `rgba8`, `rgba16f`, `rgba16`, `rgb16f`, `r11g11b10f` | `r11g11b10f` |
 
 #### Trigger Configuration (trigger)
@@ -106,7 +106,7 @@ Each profile entry contains the following fields:
 | Key    | Description                                                                                                                      | Example       |
 |--------|----------------------------------------------------------------------------------------------------------------------------------|---------------|
 | `type` | When to trigger upscaling. `BEFORE` triggers before the specified pass; `AFTER` triggers after it. Case-insensitive. Values other than `BEFORE` are treated as `AFTER` by the current parser. | `AFTER`       |
-| `pass` | The non-`compute` `composite` stage shader at which to trigger upscaling, e.g. `composite1`, `composite2`                       | `composite1`  |
+| `pass` | The non-`compute` composite pass name at which to trigger upscaling, e.g. `composite1`, `composite2`                             | `composite1`  |
 
 ### Input Texture Configuration (inputs)
 
@@ -119,7 +119,7 @@ The `inputs` field is an object whose keys are texture types (e.g. `color`, `dep
 |-----------|-----------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
 | `enabled` | Whether to enable this input texture                                                                                                                | `true`          |
 | `src`     | Texture source name. Recommended values: `colortexX`, `alttexX`, `depthtex`, `noHandDepthtex`, `noTranslucentDepthtex`                             | `colortex0`     |
-| `region`  | Input region array `[X, Y, W, H]`. Special negative values:<br>`-1` = scaled render resolution (full)<br>`-2` = original screen resolution (full)  | `[0, 0, -1, -1]` |
+| `region`  | Input region array `[X, Y, W, H]`. Special negative values:<br>`-1` = scaled render resolution (full frame)<br>`-2` = original screen resolution (full frame)  | `[0, 0, -1, -1]` |
 
 ### Output Texture Configuration (outputs)
 
@@ -207,6 +207,11 @@ The `outputs` field is an object whose key is **fixed as** `upscaled_color`. The
                         "enabled": true,
                         "src": "depthtex",
                         "region": [0, 0, -1, -1]
+                    },
+                    "motion_vectors": {
+                        "enabled": true,
+                        "src": "colortex16",
+                        "region": [0, 0, -1, -1]
                     }
                 },
                 "outputs": {
@@ -238,7 +243,7 @@ SR automatically injects the following macros and uniforms into shaders:
 | `SR_ENABLE`               | `1` when upscaling is enabled, otherwise `0`.                                                                      |
 | `SR_DISABLE`              | `1` when upscaling is disabled, otherwise `0`.                                                                     |
 | `SR_ALGO_<CODENAME>`      | Unique integer identifier for each algorithm, e.g. `SR_ALGO_FSR2`, `SR_ALGO_DLSS`.                                |
-| `SR_ALGO_SUPPORTS_JITTER` | `1` if the current algorithm requires jittered color input, otherwise `0`.                                         |
+| `SR_ALGO_SUPPORTS_JITTER` | `1` if the current algorithm supports jittered color input, otherwise `0`.                                         |
 | `SR_USING_ALGO`           | The ID of the currently active upscale algorithm (matches a `SR_ALGO_*` value). `0` when upscaling is disabled.   |
 | `SR_SHOULD_APPLY_SCALE`   | `1` when upscaling is enabled, otherwise `0`. Indicates whether scaling should be applied. (Currently always `1`.) |
 | `SR_SHOULD_APPLY_JITTER`  | `1` when upscaling is enabled, otherwise `0`. Currently this follows upscale enable state directly; use `SR_ALGO_SUPPORTS_JITTER` to determine whether jitter is actually supported by the active algorithm. |
