@@ -5,3 +5,4 @@ We have reserved a `schema_version` field for the interface, which is used to sp
 
 # Different versions of interface standards
 
+* [Version 1](https://github.com/187J3X1-114514/superresolution/wiki/Shaderpack-Interface-documentation-(Version-1)) (0.8.3-alpha.1 - now)
