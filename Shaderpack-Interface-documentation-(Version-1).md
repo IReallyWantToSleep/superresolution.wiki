@@ -9,7 +9,7 @@
 > When SR detects a valid compatibility config file in the shader pack, it will **not** resize the game's framebuffers. The shader pack is then responsible for handling resolution scaling manually.
 
 > [!IMPORTANT]
-> The SR config parser has no error tolerance. A malformed configuration will cause SR to skip config loading and fall back to standard rendering mode. Check the game log for error details.
+> The SR config parser has limited error tolerance. Some fields have defaults (for example, missing `region` falls back to `[0, 0, -1, -1]`, and unsupported `internal_format` falls back to `r11g11b10f`). However, malformed JSON, missing `schema_version`, or other runtime-invalid structures can still fail loading and fall back to standard rendering mode. Check the game log for error details.
 
 ---
 
@@ -105,17 +105,20 @@ Each profile entry contains the following fields:
 
 | Key    | Description                                                                                                                      | Example       |
 |--------|----------------------------------------------------------------------------------------------------------------------------------|---------------|
-| `type` | When to trigger upscaling. `BEFORE` triggers before the specified pass; `AFTER` triggers after it. Case-insensitive.            | `AFTER`       |
+| `type` | When to trigger upscaling. `BEFORE` triggers before the specified pass; `AFTER` triggers after it. Case-insensitive. Values other than `BEFORE` are treated as `AFTER` by the current parser. | `AFTER`       |
 | `pass` | The non-`compute` `composite` stage shader at which to trigger upscaling, e.g. `composite1`, `composite2`                       | `composite1`  |
 
 ### Input Texture Configuration (inputs)
 
 The `inputs` field is an object whose keys are texture types (e.g. `color`, `depth`, `motion_vectors`) and values are texture configuration objects:
 
+> [!IMPORTANT]
+> In the current implementation, `color`, `depth`, and `motion_vectors` should all be present in `inputs`. Missing entries may cause dispatch-time errors instead of being gracefully ignored.
+
 | Key       | Description                                                                                                                                         | Example         |
 |-----------|-----------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
 | `enabled` | Whether to enable this input texture                                                                                                                | `true`          |
-| `src`     | Texture source. Supported values: `colortexX`, `alttexX`, `depthtex`, `noHandDepthtex`, `noTranslucentDepthtex`                                    | `colortex0`     |
+| `src`     | Texture source name. Recommended values: `colortexX`, `alttexX`, `depthtex`, `noHandDepthtex`, `noTranslucentDepthtex`                             | `colortex0`     |
 | `region`  | Input region array `[X, Y, W, H]`. Special negative values:<br>`-1` = scaled render resolution (full)<br>`-2` = original screen resolution (full)  | `[0, 0, -1, -1]` |
 
 ### Output Texture Configuration (outputs)
@@ -125,7 +128,7 @@ The `outputs` field is an object whose key is **fixed as** `upscaled_color`. The
 | Key       | Description                                                             | Example                      |
 |-----------|-------------------------------------------------------------------------|------------------------------|
 | `enabled` | Whether to enable this output texture                                   | `true`                       |
-| `target`  | Array of output target texture sources. Supported: `colortexX`, `alttexX` | `["colortex0", "alttex0"]` |
+| `target`  | Array of output target texture names. Recommended: `colortexX`, `alttexX` | `["colortex0", "alttex0"]` |
 | `region`  | Output region array `[X, Y, W, H]`. Same negative value semantics as input region. | `[0, 0, -2, -2]` |
 
 > [!NOTE]
@@ -133,7 +136,7 @@ The `outputs` field is an object whose key is **fixed as** `upscaled_color`. The
 
 
 > [!IMPORTANT]
-> The key name inside `outputs` **must be** `upscaled_color`. SR internally looks up this exact key to read the output configuration. Using any other key will cause the output stage to be silently skipped.
+> The key name inside `outputs` **must be** `upscaled_color`. SR internally looks up this exact key to read the output configuration. Using any other key can trigger runtime errors during dispatch (rather than a guaranteed silent skip).
 
 ---
 
@@ -238,7 +241,7 @@ SR automatically injects the following macros and uniforms into shaders:
 | `SR_ALGO_SUPPORTS_JITTER` | `1` if the current algorithm requires jittered color input, otherwise `0`.                                         |
 | `SR_USING_ALGO`           | The ID of the currently active upscale algorithm (matches a `SR_ALGO_*` value). `0` when upscaling is disabled.   |
 | `SR_SHOULD_APPLY_SCALE`   | `1` when upscaling is enabled, otherwise `0`. Indicates whether scaling should be applied. (Currently always `1`.) |
-| `SR_SHOULD_APPLY_JITTER`  | `1` when upscaling is enabled, otherwise `0`. Indicates whether jitter should be applied. (Depends on whether the algorithm requires jittered input.) |
+| `SR_SHOULD_APPLY_JITTER`  | `1` when upscaling is enabled, otherwise `0`. Currently this follows upscale enable state directly; use `SR_ALGO_SUPPORTS_JITTER` to determine whether jitter is actually supported by the active algorithm. |
 | `SR_SCALED_WIDTH`         | Scaled render width in pixels. Equals screen width when upscaling is disabled.                                     |
 | `SR_SCALED_HEIGHT`        | Scaled render height in pixels. Equals screen height when upscaling is disabled.                                   |
 | `SR_SCREEN_WIDTH`         | Original screen width in pixels.                                                                                   |
