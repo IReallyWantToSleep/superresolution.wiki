@@ -272,44 +272,40 @@ SR automatically injects the following macros and uniforms into shaders:
 | `SRJitterOffset`          | vec2  | Current frame jitter offset in pixel space. Always `vec2(0.0)` when the algorithm does not support jitter.                                                            |
 | `SRPreviousJitterOffset`  | vec2  | Previous frame jitter offset in pixel space. Always `vec2(0.0)` when the algorithm does not support jitter. Useful for TAA and other algorithms that require the previous frame's jitter. |
 
-#### Example Code
+## Example Code
 
 ```glsl
 #ifdef SR_INSTALLED
-    uniform float SRRatio;
-    uniform float SRRenderScale;
-    uniform float SRRenderScaleLog2;
-    uniform vec2 SRScaledViewportSize;
-    uniform vec2 SROriginalViewportSize;
-    uniform ivec2 SRScaledViewportSizeI;
-    uniform ivec2 SROriginalViewportSizeI;
-    uniform vec2 SRJitterOffset;
-    uniform vec2 SRPreviousJitterOffset;
-
-    #define MC_RENDER_SCALE          (SRRenderScale)
-    #define MC_RENDER_RATIO          (SRRatio)
-    #define MC_RENDER_SCALE_LOG2     (SRRenderScaleLog2)
-    #define MC_SCALED_VIEWPORT_SIZE  (SRScaledViewportSize)
+    #ifdef SR_UTILS_SHOULD_ADD_UNIFORMS
+        uniform float SRRatio;
+        uniform float SRRenderScale;
+        uniform float SRRenderScaleLog2;
+        uniform vec2 SRScaledViewportSize;
+        uniform vec2 SROriginalViewportSize;
+        uniform ivec2 SRScaledViewportSizeI;
+        uniform ivec2 SROriginalViewportSizeI;
+        uniform vec2 SRJitterOffset;
+    #endif // SR_UTILS_SHOULD_ADD_UNIFORMS
+    #define MC_RENDER_SCALE (SRRenderScale)
+    #define MC_RENDER_RATIO (SRRatio)
+    #define MC_RENDER_SCALE_LOG2 (SRRenderScaleLog2)
+    #define MC_SCALED_VIEWPORT_SIZE (SRScaledViewportSize)
     #define MC_ORIGINAL_VIEWPORT_SIZE (SROriginalViewportSize)
     #define MC_SCALED_VIEWPORT_SIZEI (SRScaledViewportSizeI)
     #define MC_ORIGINAL_VIEWPORT_SIZEI (SROriginalViewportSizeI)
     #if (SR_ALGO_SUPPORTS_JITTER == 1) && (SR_SHOULD_APPLY_JITTER == 1)
-        #define MC_JITTER_OFFSET          (SRJitterOffset)
-        #define MC_PREVIOUS_JITTER_OFFSET (SRPreviousJitterOffset)
+        #define MC_JITTER_OFFSET (SRJitterOffset)
     #else
-        #define MC_JITTER_OFFSET          (vec2(0.0))
-        #define MC_PREVIOUS_JITTER_OFFSET (vec2(0.0))
-    #endif
+        #define MC_JITTER_OFFSET (vec2(0.0))
+    #endif //(SR_ALGO_SUPPORTS_JITTER == 1) && (SR_SHOULD_APPLY_JITTER == 1)
 #else
-    // Fallback when the SR mod is not installed
-    #define MC_RENDER_SCALE           (1.0)
-    #define MC_RENDER_RATIO           (1.0)
-    #define MC_RENDER_SCALE_LOG2      (0.0)
-    #define MC_SCALED_VIEWPORT_SIZE   (vec2(viewWidth, viewHeight))
+    #define MC_RENDER_SCALE (1.0)
+    #define MC_RENDER_RATIO (1.0)
+    #define MC_RENDER_SCALE_LOG2 (0.0)
+    #define MC_SCALED_VIEWPORT_SIZE (vec2(viewWidth, viewHeight))
     #define MC_ORIGINAL_VIEWPORT_SIZE (vec2(viewWidth, viewHeight))
-    #define MC_SCALED_VIEWPORT_SIZEI  (ivec2(viewWidth, viewHeight))
+    #define MC_SCALED_VIEWPORT_SIZEI (ivec2(viewWidth, viewHeight))
     #define MC_ORIGINAL_VIEWPORT_SIZEI (ivec2(viewWidth, viewHeight))
-    #define MC_JITTER_OFFSET          (vec2(0.0))
-    #define MC_PREVIOUS_JITTER_OFFSET (vec2(0.0))
-#endif
+    #define MC_JITTER_OFFSET (vec2(0.0))
+#endif // SR_INSTALLED
 ```
