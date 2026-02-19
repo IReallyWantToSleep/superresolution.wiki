@@ -1,5 +1,3 @@
-# Shaderpack Interface documentation (Version 1)
-
 1. Create `superresolution.json` in the same directory as `shader.properties`
 
 2. Declare the upscaling trigger location and input/output resources for each dimension in this file. See below for details.
