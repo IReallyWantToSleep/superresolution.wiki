@@ -1,4 +1,3 @@
-# Super Resolution (SR)
 # Shader Pack Integration Guide
 
 Schema Version: 1
@@ -226,5 +225,3 @@ If you need an alternate example for:
 tell me which case you want and I will pause and generate the exact JSON and integration notes.
 
 ---
-
-End of document
