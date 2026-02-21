@@ -66,7 +66,7 @@
 |------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `color`          | Input color texture                                                                                                                                                                                      |
 | `depth`          | Input depth texture                                                                                                                                                                                      |
-| `motion_vectors` | Input motion vector texture (RG channels; R = X direction, G = Y direction. See the [FSR2 documentation](https://github.com/GPUOpen-Effects/FidelityFX-FSR2#providing-motion-vectors) for format details) |
+| `motion_vectors` | Input motion vector texture (RG channels; R = X direction, G = Y direction. The input motion vector should be in UV space, with the R/G channel range of each pixel being [-1,-1] to [1,1]. The calculation formula is similar to `(previousScreenPosition - currentScreenPosition) / RenderSize`. For some algorithms running on Vulkan, the Mod will automatically flip the Y-axis (by multiplying the value on the G channel by -1).) |
 
 ### Output Texture Key Reference (outputs keys)
 
