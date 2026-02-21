@@ -1,188 +1,59 @@
 # Shader Pack Integration Guide
 
-Schema Version: 1
+**Schema Version: 1**
 
-Note for readers and pack authors:
-- SR behaves like a small plugin that your shader pack can call during the composite stage. It does NOT change the game's render resolution or screen resolution by itself. Any decision to render at a different internal resolution ("render scale") is yours to make inside your shader pack. SR only reads the inputs you provide, performs upscaling, and writes the result back at screen resolution.
-- SR's upscaling is only allowed during regular composite passes (not compute-based composite passes). The exact composite pass and timing are chosen by your shader pack configuration.
-
-If you encounter any uncertainty while integrating SR, stop and ask — the guide will pause so we can clarify the exact detail before proceeding.
+This guide explains how to integrate SR (Super Resolution) into your shader pack.
+SR as a **plugin** for your traditional rendering pipeline — it does not take over or modify how the game renders.
+You only need to understand what data SR reads and where it writes the result.
 
 ---
 
-Part I — Usage Guide (for shader pack authors)
+## How SR Works
 
-This short, practical guide tells you what you need to do to integrate SR quickly and correctly.
+SR does **not** change the game's rendering resolution. The game always renders at full screen resolution.
 
-1. High-level idea
-   - You control how and where your shader renders (render resolution, buffers, and the composite pipeline).
-   - When you want an upscale step, call SR at a composite pass you control. SR will:
-     1. Read color, depth, and motion-vector inputs you expose.
-     2. Run its upscaler.
-     3. Write the upscaled color back to one or more targets at full screen resolution.
-   - SR never changes your render resolution or swaps your pipeline — it only plugs into the composite step you select.
+Resolution scaling is handled **entirely by your shader pack** (e.g., through buffer scale directives).
+SR simply plugs into your composite pipeline at a point you choose, reads your inputs, performs upscaling, and writes the result back.
 
-2. Pick the right pass
-   - Choose a *regular composite pass* (tile/quad/fragment pipeline), not a compute shader pass. SR does not support compute-based composite passes.
-   - You can trigger SR either BEFORE or AFTER the named composite pass, as long as that pass is a non-compute composite pass.
+Here is the flow:
 
-3. Provide the three required inputs
-   - color — the color buffer to be upscaled (render resolution).
-   - depth — a depth buffer aligned with your render coordinate conventions.
-   - motion_vectors — packed RG channels in UV space (see Appendix for details).
-   - All three must be available when SR runs; otherwise that frame will skip upscaling.
+1. Your shader renders the scene. Resolution scaling (if any) is managed by your shader.
+2. At a composite pass you specify, SR activates.
+3. SR reads color, depth, and motion vectors from your buffers.
+4. SR upscales the image.
+5. SR writes the upscaled result back to the buffer(s) you specify.
+6. Your shader continues with subsequent passes.
 
-4. Define outputs
-   - SR writes the upscaled result at full screen resolution.
-   - Configure one output key named `upscaled_color` which lists one or more targets SR will write into (targets must have equal sizes).
-   - SR will write the de-jittered, SDR upscaled color into those targets.
+If the configuration file is missing, malformed, or the shader interface is disabled, SR does nothing — your shader runs as if SR does not exist.
 
-5. Jitter and subpixel AA
-   - If you use render jitter/super-sampling, SR can accept jitter input and will de-jitter the result. Enable jitter support in the configuration if you want SR to consider jittered inputs.
-   - If the active internal algorithm does not support jitter, enabling jitter in the config is harmless — jitter will simply not be applied.
-
-6. Fail-safe behavior
-   - If the configuration is absent, invalid, or required inputs are missing, SR disables itself gracefully — it will never break the shader pipeline. At worst, that frame or the whole run will skip SR and rendering continues as your shader pack normally does.
-
-7. Where to place the config file
-   - Place `superresolution.json` next to `shader.properties` (same folder as your shader pack descriptors).
-   - If the file is missing, SR remains inactive.
-
-8. Simple integration checklist
-   - Decide render resolution and whether you render at a scaled resolution (this is your shader pack's responsibility).
-   - Pick a composite pass (non-compute) and position (BEFORE/AFTER).
-   - Ensure color, depth, and motion_vector textures are exposed at the expected sizes.
-   - Add `superresolution.json` with correct `inputs`, `trigger`, and `outputs`.
-   - Test: toggle SR on/off and verify frames where SR is disabled fall back to normal rendering.
+> **Key point:** SR is a plugin. It adds upscaling capability to your existing pipeline.
+> It does not control rendering resolution, and it does not replace any of your passes.
 
 ---
 
-Part II — Specification Appendix (precise rules and semantics)
+## Part I — Quick Start
 
-This appendix lists exact rules and constraints so pack authors and implementers can avoid integration mistakes.
+### Step 1: Create the Configuration File
 
-General behavior
-- SR is a plugin stage: it reads provided inputs, applies an internal upscaler, and writes outputs at Screen Resolution.
-- SR does NOT:
-  - Modify the game's Screen Resolution.
-  - Force or change your Render Resolution. Render scaling must be implemented and chosen by your shader pack.
-- SR's internal upscale is only permitted at a regular (non-compute) composite pass. Compute passes used as composite are not supported for SR's composite operation.
+Create a file named `superresolution.json` and place it in the root of your shader pack, next to `shaders.properties`.
 
-Configuration file and schema
-- Filename: `superresolution.json`
-- Placed beside `shader.properties`.
-- If missing or JSON malformed → SR disables itself completely.
-- top-level: `"schema_version": 1`
+### Step 2: Write a Minimal Configuration
 
-Profiles and dimension handling
-- The `profiles` object allows per-dimension overrides.
-- Matching order: exact dimension key (e.g., `"0"`) → `"*"` fallback → if none → upscaling disabled.
-- Common keys:
-  - `"0"` → Overworld
-  - `"-1"` → Nether
-  - `"1"` → End
-  - `"*"` → Default fallback
-
-Trigger
-- `trigger` controls when SR runs relative to a named composite pass:
-  - `"type"`: `"BEFORE"` or `"AFTER"`
-  - `"pass"`: the name of a regular composite pass (must not be a compute pass)
-- Examples:
-  - `"trigger": { "type": "AFTER", "pass": "composite1" }`
-  - SR will run at the chosen timing; the pack decides which pass is appropriate.
-
-Inputs
-- Required inputs (when upscaling enabled):
-  - `color` — required
-  - `depth` — required
-  - `motion_vectors` — required
-- Each input block:
-  - `"enabled": true/false`
-  - `"src"`: name of the texture as exposed by your shader pack (e.g., `"colortex0"`, `"depthtex"`)
-  - `"region": [X, Y, W, H]` — see Region Field below
-- If any required input is missing at runtime, SR will skip upscaling for that frame (no error, no crash).
-
-Region Field
-- `"region": [X, Y, W, H]`
-  - X, Y: must be 0 or positive (pixel offset in the source texture).
-  - W, H:
-    - positive number → explicit size in pixels
-    - `-1` → full Render Resolution for that resource
-    - `-2` → full Screen Resolution
-  - Example defaults:
-    - If `region` is omitted for inputs, it defaults to full Render Resolution (`[0,0,-1,-1]`).
-  - Invalid: negative X or Y (e.g., `[-1,-1,-1,-1]` is invalid).
-- Rule of thumb: inputs are typically defined in Render Resolution space; outputs are defined in Screen Resolution.
-
-Motion Vectors (critical)
-- Format:
-  - Stored in RG channels.
-  - Values are in UV space (0..1) relative to the Render Resolution.
-  - Computation: motion = previous_uv - current_uv
-    - Where UV coordinates are normalized based on Render Resolution (not NDC).
-- Important constraints:
-  - Do NOT flip Y when producing motion vectors.
-  - Do NOT convert motion vectors to NDC before providing them.
-  - If your pack computes motion differently, convert it to the required format or ask for clarification.
-- SR will internally map the UV-based motion into whatever its algorithm needs; provide motion in the specified RG UV format.
-
-Outputs
-- The `outputs` block must contain exactly one key named `upscaled_color`.
-- Example:
-  "outputs": {
-    "upscaled_color": {
-      "enabled": true,
-      "target": ["colortex0"],
-      "region": [0, 0, -2, -2]
-    }
-  }
-- Rules:
-  - Output resolution is always Screen Resolution.
-  - The upscaled image that SR writes is de-jittered (any jitter is removed).
-  - Color space of output is SDR (SR does not perform HDR conversion).
-  - If multiple targets are listed, SR writes them in the order given; all targets must share the same size.
-  - All output targets must be capable of holding full Screen Resolution content.
-
-Jitter
-- `"jitter": { "enabled": true/false }`
-  - If enabled, SR will expect and handle sub-pixel jitter offsets (pack must provide jitter uniforms as usual).
-  - If the selected SR algorithm doesn't support jitter, enabling jitter in config has no effect (it's safe to enable).
-
-Failure and error handling
-- Malformed JSON → SR disables itself.
-- Missing or invalid required blocks → SR disables itself.
-- Missing inputs at runtime → that frame skips SR processing (rendering continues).
-- SR will never crash or permanently break the shader pipeline; it quietly disables or skips frames as needed.
-
-Shader macros and uniforms
-- When SR is active, shaders may receive the following macros and uniforms (informational; presence depends on integration):
-  - Macros:
-    - `SR_INSTALLED` (1 when SR available)
-    - `SR_USING_ALGO` (non-zero when an algorithm is active)
-    - `SR_ALGO_SUPPORTS_JITTER` (non-zero if jitter is supported)
-  - Uniforms:
-    - `SRRenderScale` (scale factor between Render and SR internal size)
-    - `SRRatio` (aspect or ratio helpers)
-    - `SRScaledViewportSize` (width,height in internal scaled pixels)
-    - `SROriginalViewportSize` (width,height in original render pixels)
-    - `SRJitterOffset` (current jitter)
-    - `SRPreviousJitterOffset` (previous frame jitter)
-- When SR is disabled:
-  - Scale values default to 1.0
-  - Jitter offsets default to 0
-  - `SR_USING_ALGO` evaluates to 0
-
-Example configuration (simple, clear)
 ```json
 {
   "schema_version": 1,
   "profiles": {
     "*": {
-      "jitter": { "enabled": true },
+      "jitter": {
+        "enabled": true
+      },
       "upscale": {
         "enabled": true,
         "internal_format": "r11g11b10f",
-        "trigger": { "type": "AFTER", "pass": "composite1" },
+        "trigger": {
+          "type": "AFTER",
+          "pass": "composite1"
+        },
         "inputs": {
           "color": {
             "enabled": true,
@@ -213,15 +84,356 @@ Example configuration (simple, clear)
 }
 ```
 
-Integration tips and common pitfalls
-- Confirm the pass you choose is not implemented as compute. If unsure, ask — tell me the pass name and I will advise whether it's acceptable.
-- Verify motion vectors are in RG and UV space. Test with a simple moving quad and check values.
-- If you render at a lower internal resolution, be sure your color/depth inputs reflect that resolution consistently.
-- Start with SR disabled and validate your rendering pipeline. Then enable SR and check differences frame-by-frame.
+### Step 3: Provide the Required Data in Your Shader
 
-If you need an alternate example for:
-- a pack that renders directly at screen resolution (no internal scale), or
-- a pack that uses a custom composite pass name,
-tell me which case you want and I will pause and generate the exact JSON and integration notes.
+In the composite passes **before** the trigger point, make sure:
+
+- Your **color** buffer contains the rendered scene (at your scaled resolution).
+- Your **depth** buffer is available.
+- Your **motion vectors** buffer is written with per-pixel motion in UV space.
+
+That's it. SR handles the rest.
 
 ---
+
+## Part II — Configuration Reference
+
+### Profiles
+
+Profiles let you configure SR differently per dimension. Each key in `"profiles"` corresponds to a dimension.
+
+When a dimension loads, SR looks for a matching profile:
+
+1. First, it checks for an exact match (e.g., `"0"` for Overworld).
+2. If none is found, it falls back to `"*"`.
+3. If neither exists, upscaling is disabled for that dimension.
+
+| Key    | Dimension        |
+|--------|------------------|
+| `"0"`  | Overworld        |
+| `"-1"` | Nether           |
+| `"1"`  | End              |
+| `"*"`  | Default fallback |
+
+> Dimension keys are determined by the shader pack's own dimension mapping
+> (the same mapping Iris uses via `dimension.world0`, etc.).
+
+---
+
+### Trigger
+
+```json
+"trigger": {
+  "type": "AFTER",
+  "pass": "composite1"
+}
+```
+
+- `"type"` — `"BEFORE"` or `"AFTER"`. Determines whether SR runs before or after the specified pass.
+- `"pass"` — The name of a composite pass (e.g., `"composite"`, `"composite1"`, `"composite2"`, ...).
+
+**Only composite passes are supported.** Compute shader composite passes are technically supported but considered **unstable** — use them at your own risk.
+
+Choose the trigger point based on your pipeline:
+- The pass **before** the trigger should have finished writing color, depth, and motion vectors.
+- The pass **after** the trigger can read the upscaled result at full screen resolution.
+
+---
+
+### Inputs
+
+SR requires **three** inputs. All three must be provided and enabled. If any input is missing or disabled, upscaling will not run for that frame.
+
+```json
+"inputs": {
+  "color": {
+    "enabled": true,
+    "src": "colortex0",
+    "region": [0, 0, -1, -1]
+  },
+  "depth": {
+    "enabled": true,
+    "src": "depthtex",
+    "region": [0, 0, -1, -1]
+  },
+  "motion_vectors": {
+    "enabled": true,
+    "src": "colortex16",
+    "region": [0, 0, -1, -1]
+  }
+}
+```
+
+| Input              | Description                                        |
+|--------------------|----------------------------------------------------|
+| `color`            | The rendered scene color at your scaled resolution. |
+| `depth`            | The depth buffer.                                   |
+| `motion_vectors`   | Per-pixel motion vectors in UV space (RG channels). |
+
+**`src`** can be any of the following texture names:
+
+| Name                        | Description                       |
+|-----------------------------|-----------------------------------|
+| `colortex0` – `colortex31`  | Color buffer attachments          |
+| `alttex0` – `alttex31`      | Alternate (flip) texture variants |
+| `depthtex`                  | Main depth texture                |
+| `noHandDepthtex`            | Depth texture without hand        |
+| `noTranslucentDepthtex`     | Depth texture without translucents|
+
+---
+
+### Region
+
+The `"region"` field specifies which part of a texture to read from or write to:
+
+```
+"region": [X, Y, W, H]
+```
+
+| Value | Meaning                          |
+|-------|----------------------------------|
+| `≥ 0` | Explicit pixel coordinate / size |
+| `-1`  | Full **Render Resolution** (the scaled resolution your shader uses) |
+| `-2`  | Full **Screen Resolution** (the actual display resolution)          |
+
+Rules:
+- `X` and `Y` must be `0` or positive. Negative values for position are not allowed.
+- `W` and `H` accept positive values, `-1`, or `-2`.
+
+If `"region"` is omitted, it defaults to `[0, 0, -1, -1]` (full render resolution).
+
+**Typical usage:**
+- Input regions use `-1` (render resolution) because your shader rendered at scaled resolution.
+- Output regions use `-2` (screen resolution) because the upscaled result is at full resolution.
+
+---
+
+### Output
+
+The `"outputs"` section must contain exactly one key: `"upscaled_color"`.
+
+```json
+"outputs": {
+  "upscaled_color": {
+    "enabled": true,
+    "target": ["colortex0"],
+    "region": [0, 0, -2, -2]
+  }
+}
+```
+
+- `"target"` — A list of buffer names to write the upscaled result to. If multiple targets are specified, the result is written to each one in order. All targets must have the same dimensions.
+- The output is always at **screen resolution**.
+- The output is always **de-jittered** (jitter is removed automatically).
+- The color space remains **SDR**.
+
+---
+
+### Internal Format
+
+```json
+"internal_format": "r11g11b10f"
+```
+
+Specifies the texture format SR uses internally for processing.
+
+Supported values:
+
+| Value         | Format       |
+|---------------|--------------|
+| `r11g11b10f`  | R11G11B10F (default) |
+| `rgba8`       | RGBA8        |
+| `rgba16f`     | RGBA16F      |
+
+If omitted or unrecognized, defaults to `R11G11B10F`.
+
+---
+
+### Jitter
+
+```json
+"jitter": {
+  "enabled": true
+}
+```
+
+When enabled, SR generates subpixel jitter offsets each frame. Your shader can read the jitter values through the provided uniforms (see below) and apply them to the projection matrix.
+
+If the active upscaling algorithm does not support jitter, jitter simply won't be applied — no error occurs, and your shader runs normally.
+
+---
+
+## Part III — Motion Vectors
+
+Your shader **must** provide motion vectors. SR does not generate them for you.
+
+Motion vectors must:
+
+- Be stored in the **RG channels** of the source texture.
+- Be in **UV space** (normalized 0–1 coordinates).
+- Be computed as:
+
+```
+motion = previous_uv - current_uv
+```
+
+Where UV coordinates are based on the **render resolution** (your scaled resolution).
+
+Important:
+- Do **not** flip the Y axis.
+- Do **not** convert to NDC.
+- SR internally handles any coordinate space conversions required by the active algorithm.
+
+---
+
+## Part IV — Shader Macros and Uniforms
+
+When SR is installed and a shader pack includes a valid `superresolution.json`, SR injects the following macros and uniforms into your shaders. You can use these to adapt your rendering when SR is active.
+
+### Macros
+
+| Macro                       | Description                                                                                      |
+|-----------------------------|--------------------------------------------------------------------------------------------------|
+| `SR_INSTALLED`              | Always `1` when SR is installed.                                                                 |
+| `SR_ENABLE`                 | `1` if upscaling is enabled, `0` otherwise.                                                     |
+| `SR_DISABLE`                | Inverse of `SR_ENABLE`.                                                                          |
+| `SR_USING_ALGO`             | Integer ID of the currently active algorithm. `0` if upscaling is disabled.                      |
+| `SR_ALGO_<NAME>`            | Integer ID for each registered algorithm (e.g., `SR_ALGO_FSR2`). Useful for comparing with `SR_USING_ALGO`. |
+| `SR_ALGO_SUPPORTS_JITTER`  | `1` if the active algorithm supports jitter, `0` otherwise.                                      |
+| `SR_SHOULD_APPLY_SCALE`    | `1` if upscaling is enabled, `0` otherwise.                                                     |
+| `SR_SHOULD_APPLY_JITTER`   | `1` if upscaling is enabled, `0` otherwise.                                                     |
+| `SR_SCALED_WIDTH`           | Render width (scaled resolution width). Equals screen width when upscaling is disabled.          |
+| `SR_SCALED_HEIGHT`          | Render height (scaled resolution height). Equals screen height when upscaling is disabled.       |
+| `SR_SCREEN_WIDTH`           | Screen width (display resolution width).                                                         |
+| `SR_SCREEN_HEIGHT`          | Screen height (display resolution height).                                                       |
+
+### Uniforms
+
+| Uniform                     | Type      | Description                                                                                       |
+|-----------------------------|-----------|---------------------------------------------------------------------------------------------------|
+| `SRRenderScale`             | `float`   | The render scale factor (e.g., `0.5` for 50% scale). `1.0` when upscaling is disabled.            |
+| `SRRatio`                   | `float`   | The upscale ratio (screen / render). `1.0` when upscaling is disabled.                            |
+| `SRRenderScaleLog2`         | `float`   | `log2(renderWidth / screenWidth)`. `0.0` when upscaling is disabled.                              |
+| `SRScaledViewportSize`      | `vec2`    | Render resolution as `vec2(width, height)`.                                                       |
+| `SROriginalViewportSize`    | `vec2`    | Screen resolution as `vec2(width, height)`.                                                       |
+| `SRScaledViewportSizeI`     | `ivec2`   | Render resolution as `ivec2(width, height)`.                                                      |
+| `SROriginalViewportSizeI`   | `ivec2`   | Screen resolution as `ivec2(width, height)`.                                                      |
+| `SRJitterOffset`            | `vec2`    | Current frame's jitter offset in pixel space. `vec2(0)` if jitter is unsupported or disabled.     |
+| `SRPreviousJitterOffset`    | `vec2`    | Previous frame's jitter offset in pixel space. `vec2(0)` if jitter is unsupported or disabled.    |
+
+When upscaling is disabled:
+- Scale values behave as `1.0`.
+- Jitter offsets are `vec2(0)`.
+- `SR_USING_ALGO` is `0`.
+- `SR_SCALED_WIDTH` / `SR_SCALED_HEIGHT` equal the screen dimensions.
+
+---
+
+## Part V — Error Handling
+
+SR is designed to never break your shader pipeline.
+
+| Situation                              | Behavior                                    |
+|----------------------------------------|---------------------------------------------|
+| `superresolution.json` does not exist  | SR does nothing. Shader runs normally.       |
+| JSON is malformed                      | SR disables completely.                      |
+| `schema_version` is missing            | SR disables completely.                      |
+| `schema_version` is unsupported        | SR disables completely.                      |
+| No matching profile for current dimension | Upscaling is disabled for that dimension. |
+| A required input is missing or disabled | That frame skips upscaling.                 |
+| Algorithm does not support jitter      | Jitter is not applied. No error.            |
+
+SR will log warnings when configuration issues are detected, but it will never crash or corrupt the rendering pipeline.
+
+---
+
+## Full Example
+
+Here is a complete `superresolution.json` with per-dimension profiles:
+
+```json
+{
+  "schema_version": 1,
+  "profiles": {
+    "*": {
+      "jitter": {
+        "enabled": true
+      },
+      "upscale": {
+        "enabled": true,
+        "internal_format": "r11g11b10f",
+        "trigger": {
+          "type": "AFTER",
+          "pass": "composite2"
+        },
+        "inputs": {
+          "color": {
+            "enabled": true,
+            "src": "colortex0",
+            "region": [0, 0, -1, -1]
+          },
+          "depth": {
+            "enabled": true,
+            "src": "depthtex",
+            "region": [0, 0, -1, -1]
+          },
+          "motion_vectors": {
+            "enabled": true,
+            "src": "colortex16",
+            "region": [0, 0, -1, -1]
+          }
+        },
+        "outputs": {
+          "upscaled_color": {
+            "enabled": true,
+            "target": ["colortex0"],
+            "region": [0, 0, -2, -2]
+          }
+        }
+      }
+    },
+    "-1": {
+      "jitter": {
+        "enabled": true
+      },
+      "upscale": {
+        "enabled": true,
+        "internal_format": "rgba16f",
+        "trigger": {
+          "type": "AFTER",
+          "pass": "composite1"
+        },
+        "inputs": {
+          "color": {
+            "enabled": true,
+            "src": "colortex0",
+            "region": [0, 0, -1, -1]
+          },
+          "depth": {
+            "enabled": true,
+            "src": "depthtex",
+            "region": [0, 0, -1, -1]
+          },
+          "motion_vectors": {
+            "enabled": true,
+            "src": "colortex16",
+            "region": [0, 0, -1, -1]
+          }
+        },
+        "outputs": {
+          "upscaled_color": {
+            "enabled": true,
+            "target": ["colortex0"],
+            "region": [0, 0, -2, -2]
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+In this example:
+- The default profile (`"*"`) triggers after `composite2`.
+- The Nether (`"-1"`) uses a different trigger pass and internal format.
+- The Overworld and End use the default profile since they have no explicit entry.
