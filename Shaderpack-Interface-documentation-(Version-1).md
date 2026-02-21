@@ -64,8 +64,8 @@
 
 | Name             | Description                                                                                                                                                                                             |
 |------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `color`          | Input color texture                                                                                                                                                                                      |
-| `depth`          | Input depth texture                                                                                                                                                                                      |
+| `color`          | Input color texture. The input colors should be in the SDR color space; Mod does not yet support HDR.                                                                                                                                                                                      |
+| `depth`          | Input depth texture. The input depth should be in NDC space.                                                                                                                                                                                      |
 | `motion_vectors` | Input motion vector texture (RG channels; R = X direction, G = Y direction. The input motion vector should be in UV space, with the R/G channel range of each pixel being [-1,-1] to [1,1]. The calculation formula is similar to `(previousScreenPosition - currentScreenPosition) / RenderSize`. For some algorithms running on Vulkan, the Mod will automatically flip the Y-axis (by multiplying the value on the G channel by -1).) |
 
 ### Output Texture Key Reference (outputs keys)
