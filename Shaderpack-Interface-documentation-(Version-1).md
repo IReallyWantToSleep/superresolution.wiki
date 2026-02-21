@@ -132,7 +132,7 @@ The `outputs` field is an object whose key is **fixed as** `upscaled_color`. The
 | `region`  | Output region array `[X, Y, W, H]`. Same negative value semantics as input region. | `[0, 0, -2, -2]` |
 
 > [!NOTE]
-> SR supports writing the upscaled result to multiple textures simultaneously. See the [GlTextureCopier class](../common/src/main/java/io/homo/superresolution/core/graphics/opengl/utils/GlTextureCopier.java) for implementation details.
+> SR supports writing the upscaled result to multiple textures simultaneously. See the [GlTextureCopier class](https://github.com/187J3X1-114514/superresolution/blob/dev/common/src/main/java/io/homo/superresolution/core/graphics/opengl/utils/GlTextureCopier.java) for implementation details.
 
 
 > [!IMPORTANT]
