@@ -47,6 +47,14 @@ SR 只是在你指定的 composite pass 处介入，读取你提供的输入，�
         "upscale": {
             "enabled": true,
             "internal_format": "r11g11b10f",
+            "auto_exposure": true,
+            "hdr": true,
+            "motion_jittered": false,
+            "pre_exposure": {
+                "source": "const",
+                "type": "float",
+                "value": 1.0
+            },
             "trigger": {
                 "type": "AFTER",
                 "pass": "composite1"
@@ -102,11 +110,11 @@ SR 只是在你指定的 composite pass 处介入，读取你提供的输入，�
 2. 如果找不到，使用 `"*"` 作为默认配置。
 3. 如果两者都不存在，该维度的超分辨率功能被禁用。
 
-| 键      | 维度   |
-|--------|------|
-| `"0"`  | 主世界  |
-| `"-1"` | 下界   |
-| `"1"`  | 末地   |
+| 键       | 维度     |
+| -------- | -------- |
+| `"0"`  | 主世界   |
+| `"-1"` | 下界     |
+| `"1"`  | 末地     |
 | `"*"`  | 默认回退 |
 
 > 维度键由光影包自身的维度映射决定（即 Iris 中 `dimension.world0` 等配置使用的映射）。
@@ -158,23 +166,23 @@ SR 需要**三个**必须输入。三个都必须提供且启用。如果任何�
 }
 ```
 
-| 输入               | 说明                    |
-|------------------|-----------------------|
-| `color`          | 以缩放分辨率渲染的场景颜色。        |
-| `depth`          | 深度缓冲区。                |
-| `exposure`       | 曝光值，1x1的纹理。           |
+| 输入               | 说明                                 |
+| ------------------ | ------------------------------------ |
+| `color`          | 以缩放分辨率渲染的场景颜色。         |
+| `depth`          | 深度缓冲区。                         |
+| `exposure`       | 曝光值，1x1的纹理。                  |
 | `motion_vectors` | UV 空间的逐像素运动矢量（RG 通道）。 |
 
 **`src`** 可以是以下纹理名称：
 
-| 名称                         | 说明                                  |
-|----------------------------|-------------------------------------|
-| `colortex0` – `colortex31` | 颜色纹理                                |
-| `alttex0` – `alttex31`     | 颜色纹理的变体，它指向alt纹理，而非main纹理           |
+| 名称                            | 说明                                                           |
+| ------------------------------- | -------------------------------------------------------------- |
+| `colortex0` – `colortex31` | 颜色纹理                                                       |
+| `alttex0` – `alttex31`     | 颜色纹理的变体，它指向alt纹理，而非main纹理                    |
 | `autotex0` – `autotex31`   | 颜色纹理的变体，它会自动处理纹理是从alt还是main读取/写入的问题 |
-| `depthtex`                 | 主深度纹理                               |
-| `noHandDepthtex`           | 不含手部的深度纹理                           |
-| `noTranslucentDepthtex`    | 不含半透明物体的深度纹理                        |
+| `depthtex`                    | 主深度纹理                                                     |
+| `noHandDepthtex`              | 不含手部的深度纹理                                             |
+| `noTranslucentDepthtex`       | 不含半透明物体的深度纹理                                       |
 
 ---
 
@@ -186,11 +194,11 @@ SR 需要**三个**必须输入。三个都必须提供且启用。如果任何�
 "region": [X, Y, W, H]
 ```
 
-| 值     | 含义                       |
-|-------|--------------------------|
-| `≥ 0` | 显式像素坐标 / 尺寸              |
-| `-1`  | 完整的**渲染分辨率**（光影使用的缩放分辨率） |
-| `-2`  | 完整的**屏幕分辨率**（实际显示分辨率）    |
+| 值       | 含义                                               |
+| -------- | -------------------------------------------------- |
+| `≥ 0` | 显式像素坐标 / 尺寸                                |
+| `-1`   | 完整的**渲染分辨率**（光影使用的缩放分辨率） |
+| `-2`   | 完整的**屏幕分辨率**（实际显示分辨率）       |
 
 规则：
 
@@ -236,13 +244,71 @@ SR 需要**三个**必须输入。三个都必须提供且启用。如果任何�
 
 支持的值：
 
-| 值            | 格式         |
-|--------------|------------|
+| 值             | 格式       |
+| -------------- | ---------- |
 | `r11g11b10f` | R11G11B10F |
 | `rgba8`      | RGBA8      |
 | `rgba16f`    | RGBA16F    |
 
 如果省略或无法识别，默认为 `RGBA16F`，但强烈建议指定，因为不同SR版本的默认格式可能不同，同时，SR允许用户手动覆盖该配置（尽管光影显性指定了）。
+
+---
+
+### 预曝光（Pre-exposure）
+
+```json
+"pre_exposure": {
+    "source": "const",
+    "type": "float",
+    "value": 1.0
+}
+```
+
+- **可选字段**。
+- **仅接受类型**：`float`。
+- **默认值**：`1.0`。
+- `source` 应该为 `"const"`、`"variable"` 或 `"uniform"`。
+- 当 `source == "const"` 时，`value` 必须为数字；
+- 当 `source == "variable"` 或 `source == "uniform"` 时，`value` 必须为非空字符串（变量/uniform 名称）。
+
+---
+
+### HDR输入/输出（HDR）
+
+```json
+"hdr": true
+```
+
+- **类型**：`boolean`
+- **默认值**：`false`
+- 是否按 HDR 流程处理输入颜色。启用后，SR 会在内部使用更高的动态范围进行计算。
+
+---
+
+### 自动曝光（Auto Exposure）
+
+```json
+"auto_exposure": true
+```
+
+- **类型**：`boolean`
+- **默认值**：`false`
+- 启用自动曝光计算。
+- **注意**：若同时启用了 `inputs` 中的 `exposure` 纹理输入，解析器会忽略 `auto_exposure = true` 并记录警告（即 `exposure` 纹理优先）。
+
+---
+
+### 运动矢量抖动（Motion Vector Jittered）
+
+```json
+"motion_jittered": false
+```
+
+- **类型**：`boolean`
+- **默认值**：`false`
+- 指示运动矢量是否已包含抖动（jitter）信息。
+- 当设为 `true` 时，表示运动矢量已经考虑了亚像素抖动偏移，SR 将不会额外处理抖动相关的运动矢量修正。
+- 当设为 `false` 时（默认），SR 假设运动矢量对应的是未抖动的采样位置。
 
 ---
 
@@ -269,7 +335,7 @@ SR 需要**三个**必须输入。三个都必须提供且启用。如果任何�
 }
 ```
 
-对应的`shaders.properties`配置：
+对应的 `shaders.properties`配置：
 
 ```properties
 variable.vec2.taa_jitter_offset=vec2(0.1,0.2)
@@ -278,15 +344,15 @@ variable.vec2.taa_jitter_offset=vec2(0.1,0.2)
 
 下面为上面 JSON 示例中字段的说明：
 
-| 字段                                            | 类型 / 示例                               | 说明                                                                                                                         |
-|-----------------------------------------------|---------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| `source`                                      | `"mod"` / `"shaderpack"`              | 可选，默认 `"mod"`（由 SR 生成抖动）。若为 `"shaderpack"`，由 shaderpack 提供抖动；仅在此模式下 `source_config` 生效。该模式为实验性功能。                          |
-| `source_config.jitter_offset.source`          | `const` / `variable` / `uniform`      | 指定 `jitter_offset` 的来源类型。                                                                                                  |
-| `source_config.jitter_offset.type`            | `vector2f`                            | 必须为 `vector2f`，表示抖动值的 X 和 Y 分量。                                                                                            |
+| 字段                                            | 类型 / 示例                                  | 说明                                                                                                                                                              |
+| ----------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source`                                      | `"mod"` / `"shaderpack"`                 | 可选，默认 `"mod"`（由 SR 生成抖动）。若为 `"shaderpack"`，由 shaderpack 提供抖动；仅在此模式下 `source_config` 生效。该模式为实验性功能。                  |
+| `source_config.jitter_offset.source`          | `const` / `variable` / `uniform`       | 指定 `jitter_offset` 的来源类型。                                                                                                                               |
+| `source_config.jitter_offset.type`            | `vector2f`                                 | 必须为 `vector2f`，表示抖动值的 X 和 Y 分量。                                                                                                                   |
 | `source_config.jitter_offset.value`           | 例如 `taa_jitter_offset` 或 `[0.0, 0.0]` | 若 `source`为 `uniform`/`variable` 则为 uniform / variable 名称；`const` 则为常量数组；`variable` 则为 shaderpack 中的变量名（shaderpack 需负责更新）。 |
-| `source_config.jitter_sequence_length.source` | `const` / `variable` / `uniform`      | 指定序列长度的来源类型。                                                                                                               |
-| `source_config.jitter_sequence_length.type`   | `int`                                 | 必须为 `int`，表示抖动序列长度。                                                                                                        |
-| `source_config.jitter_sequence_length.value`  | 例如 `8`                                | 若 `source`为 `const`则为整数；若为 `uniform `/`variable` 则为名称。                                                                     |
+| `source_config.jitter_sequence_length.source` | `const` / `variable` / `uniform`       | 指定序列长度的来源类型。                                                                                                                                          |
+| `source_config.jitter_sequence_length.type`   | `int`                                      | 必须为 `int`，表示抖动序列长度。                                                                                                                                |
+| `source_config.jitter_sequence_length.value`  | 例如 `8`                                   | 若 `source`为 `const`则为整数；若为 `uniform `/`variable` 则为名称。                                                                                      |
 
 * 抖动值.X,抖动值.Y∈[-0.5,0.5]
 * 如果当前激活的超分算法不支持抖动，那么抖动不会被应用，不会产生错误，光影正常运行。
@@ -332,40 +398,40 @@ motion_vector = previous_uv - current_uv
 
 ### 宏（Macros）
 
-| 宏                                    | 说明                                                                                                                        |
-|--------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
-| `SR_INSTALLED`                       | SR 已安装时始终为 `1`。                                                                                                           |
-| `SR_ENABLE`                          | 超分启用时为 `1`，否则为 `0`。                                                                                                       |
-| `SR_DISABLE`                         | `SR_ENABLE` 的反义。                                                                                                          |
-| `SR_USING_ALGO`                      | 当前激活算法的整数 ID。超分禁用时为 `0`。                                                                                                  |
-| `SR_ALGO_<NAME>`                     | 每个已注册算法的整数 ID（如 `SR_ALGO_FSR2`）。可与 `SR_USING_ALGO` 比较使用。                                                                  |
-| `SR_ALGO_SUPPORTS_JITTER`            | 当前算法支持抖动时为 `1`，否则为 `0`。                                                                                                   |
-| `SR_SHOULD_APPLY_SCALE`              | 超分启用时为 `1`，否则为 `0`。                                                                                                       |
-| `SR_SHOULD_APPLY_JITTER`             | 超分启用时为 `1`，否则为 `0`。                                                                                                       |
-| `SR_SCALED_WIDTH`                    | 渲染宽度（缩放分辨率宽度）。超分禁用时等于屏幕宽度。                                                                                                |
-| `SR_SCALED_HEIGHT`                   | 渲染高度（缩放分辨率高度）。超分禁用时等于屏幕高度。                                                                                                |
-| `SR_SCREEN_WIDTH`                    | 屏幕宽度（显示分辨率宽度）。                                                                                                            |
-| `SR_SCREEN_HEIGHT`                   | 屏幕高度（显示分辨率高度）。                                                                                                            |
-| `SR_JITTER_SEQUENCE_LENGTH`          | 当前抖动序列的长度（如果启用抖动）。如果不支持抖动或未启用，则为 `0`。                                                                                     |
-| `SR_RENDER_SCALE_FACTOR`             | 当前渲染缩放因子（如 50% 缩放时为 `0.5`）。超分禁用时为 `1.0`。                                                                                  |
-| `SR_UPSCALE_RATIO`                   | 当前放大比率（屏幕 / 渲染）。超分禁用时为 `1.0`。                                                                                             |
-| `SR_DLSS_RENDERPRESET`               | 当前 DLSS 渲染预设的整数 ID（如 `SR_ALGO_DLSS_RENDERPRESET_J`）。如果当前算法不是 DLSS 或未启用，则为 `0`。                                            |
+| 宏                                     | 说明                                                                                                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SR_INSTALLED`                       | SR 已安装时始终为 `1`。                                                                                                                                          |
+| `SR_ENABLE`                          | 超分启用时为 `1`，否则为 `0`。                                                                                                                                 |
+| `SR_DISABLE`                         | `SR_ENABLE` 的反义。                                                                                                                                             |
+| `SR_USING_ALGO`                      | 当前激活算法的整数 ID。超分禁用时为 `0`。                                                                                                                        |
+| `SR_ALGO_<NAME>`                     | 每个已注册算法的整数 ID（如 `SR_ALGO_FSR2`）。可与 `SR_USING_ALGO` 比较使用。                                                                                  |
+| `SR_ALGO_SUPPORTS_JITTER`            | 当前算法支持抖动时为 `1`，否则为 `0`。                                                                                                                         |
+| `SR_SHOULD_APPLY_SCALE`              | 超分启用时为 `1`，否则为 `0`。                                                                                                                                 |
+| `SR_SHOULD_APPLY_JITTER`             | 超分启用时为 `1`，否则为 `0`。                                                                                                                                 |
+| `SR_SCALED_WIDTH`                    | 渲染宽度（缩放分辨率宽度）。超分禁用时等于屏幕宽度。                                                                                                               |
+| `SR_SCALED_HEIGHT`                   | 渲染高度（缩放分辨率高度）。超分禁用时等于屏幕高度。                                                                                                               |
+| `SR_SCREEN_WIDTH`                    | 屏幕宽度（显示分辨率宽度）。                                                                                                                                       |
+| `SR_SCREEN_HEIGHT`                   | 屏幕高度（显示分辨率高度）。                                                                                                                                       |
+| `SR_JITTER_SEQUENCE_LENGTH`          | 当前抖动序列的长度（如果启用抖动）。如果不支持抖动或未启用，则为 `0`。                                                                                           |
+| `SR_RENDER_SCALE_FACTOR`             | 当前渲染缩放因子（如 50% 缩放时为 `0.5`）。超分禁用时为 `1.0`。                                                                                                |
+| `SR_UPSCALE_RATIO`                   | 当前放大比率（屏幕 / 渲染）。超分禁用时为 `1.0`。                                                                                                                |
+| `SR_DLSS_RENDERPRESET`               | 当前 DLSS 渲染预设的整数 ID（如 `SR_ALGO_DLSS_RENDERPRESET_J`）。如果当前算法不是 DLSS 或未启用，则为 `0`。                                                    |
 | `SR_ALGO_DLSS_RENDERPRESET_<PRESET>` | 每个已注册 DLSS 渲染预设的整数 ID（如 `SR_ALGO_DLSS_RENDERPRESET_F`）。可与 `SR_ALGO_DLSS_RENDERPRESET` 比较使用。目前有 `K`, `J`, `F` , `L` , `M`。 |
 
 ### Uniform
 
-| Uniform                   | 类型      | 说明                                                    |
-|---------------------------|---------|-------------------------------------------------------|
-| `SRRenderScale`           | `float` | 渲染缩放因子（如 50% 缩放时为 `0.5`）。超分禁用时为 `1.0`。                |
-| `SRRatio`                 | `float` | 放大比率（屏幕 / 渲染）。超分禁用时为 `1.0`。                           |
-| `SRRenderScaleLog2`       | `float` | `log2(渲染宽度 / 屏幕宽度)`。超分禁用时为 `0.0`，通常用作某些纹理的mipmapbias。 |
-| `SRScaledViewportSize`    | `vec2`  | 渲染分辨率，`vec2(宽, 高)`。                                   |
-| `SROriginalViewportSize`  | `vec2`  | 屏幕分辨率，`vec2(宽, 高)`。                                   |
-| `SRScaledViewportSizeI`   | `ivec2` | 渲染分辨率，`ivec2(宽, 高)`。                                  |
-| `SROriginalViewportSizeI` | `ivec2` | 屏幕分辨率，`ivec2(宽, 高)`。                                  |
-| `SRJitterOffset`          | `vec2`  | 当前帧的抖动偏移（像素空间）。不支持，未启用抖动或光影指定不从SR获取抖动时为 `vec2(0)`。    |
-| `SRPreviousJitterOffset`  | `vec2`  | 上一帧的抖动偏移（像素空间）。不支持，未启用抖动或光影指定不从SR获取抖动时为 `vec2(0)`。    |
-| `SRFrameCount`            | `int`   | 当前帧的计数。                                               |
+| Uniform                     | 类型      | 说明                                                                                       |
+| --------------------------- | --------- | ------------------------------------------------------------------------------------------ |
+| `SRRenderScale`           | `float` | 渲染缩放因子（如 50% 缩放时为 `0.5`）。超分禁用时为 `1.0`。                            |
+| `SRRatio`                 | `float` | 放大比率（屏幕 / 渲染）。超分禁用时为 `1.0`。                                            |
+| `SRRenderScaleLog2`       | `float` | `log2(渲染宽度 / 屏幕宽度)`。超分禁用时为 `0.0`，通常用作某些纹理的mipmapbias。        |
+| `SRScaledViewportSize`    | `vec2`  | 渲染分辨率，`vec2(宽, 高)`。                                                             |
+| `SROriginalViewportSize`  | `vec2`  | 屏幕分辨率，`vec2(宽, 高)`。                                                             |
+| `SRScaledViewportSizeI`   | `ivec2` | 渲染分辨率，`ivec2(宽, 高)`。                                                            |
+| `SROriginalViewportSizeI` | `ivec2` | 屏幕分辨率，`ivec2(宽, 高)`。                                                            |
+| `SRJitterOffset`          | `vec2`  | 当前帧的抖动偏移（像素空间）。不支持，未启用抖动或光影指定不从SR获取抖动时为 `vec2(0)`。 |
+| `SRPreviousJitterOffset`  | `vec2`  | 上一帧的抖动偏移（像素空间）。不支持，未启用抖动或光影指定不从SR获取抖动时为 `vec2(0)`。 |
+| `SRFrameCount`            | `int`   | 当前帧的计数。                                                                             |
 
 注意：
 
@@ -383,15 +449,15 @@ motion_vector = previous_uv - current_uv
 
 ## 第五部分 — 错误处理
 
-| 情况                         | 行为               |
-|----------------------------|------------------|
+| 情况                            | 行为                          |
+| ------------------------------- | ----------------------------- |
 | `superresolution.json` 不存在 | SR 什么都不做。光影正常运行。 |
-| JSON 格式错误                  | SR 完全禁用。         |
-| 缺少 `schema_version`        | SR 完全禁用。         |
-| `schema_version` 不受支持      | SR 完全禁用。         |
-| 当前维度没有匹配的配置                | 该维度的超分功能被禁用。     |
-| 某个必需输入缺失或禁用                | 该帧跳过超分。          |
-| 算法不支持抖动                    | 抖动不生效，不报错。       |
+| JSON 格式错误                   | SR 完全禁用。                 |
+| 缺少 `schema_version`         | SR 完全禁用。                 |
+| `schema_version` 不受支持     | SR 完全禁用。                 |
+| 当前维度没有匹配的配置          | 该维度的超分功能被禁用。      |
+| 某个必需输入缺失或禁用          | 该帧跳过超分。                |
+| 算法不支持抖动                  | 抖动不生效，不报错。          |
 
 SR 在检测到配置问题时会输出警告日志，但不会崩溃或破坏渲染管线。
 
