@@ -1,3 +1,5 @@
+# This page is obsolete. Please use: https://sr.187j3x1-114514.org/docs/
+
 # About
 Almost all temporal upsampling algorithms require motion vector input and a jittered color buffer, but these are difficult to implement in Minecraft. Therefore, we provide an interface for Shaderpack to provide these.
 
