@@ -1,3 +1,5 @@
+# This page is obsolete. Please use: https://sr.187j3x1-114514.org/docs/
+
 **Schema Version: 1**
 
 本指南主要介绍如何在你的光影包中集成 SR（Super Resolution，超分辨率）。
