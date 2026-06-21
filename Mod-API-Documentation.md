@@ -1,3 +1,5 @@
+# This page is obsolete. Please use: https://sr.187j3x1-114514.org/docs/
+
 # Package
 `io.homo.superresolution.api`
 
