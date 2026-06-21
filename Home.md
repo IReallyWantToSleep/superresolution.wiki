@@ -1,3 +1,5 @@
+# This page is obsolete. Please use: https://sr.187j3x1-114514.org/docs/
+
 # Welcome to the Super Resolution Wiki page.
 
 ## For mod developers
